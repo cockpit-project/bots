@@ -118,26 +118,26 @@ class BuildAction(ActionBase):
     """Build and install distribution package(s) from dist tarball or source RPM"""
 
     @staticmethod
-    def execute(machine_instance: testvm.Machine, source: str) -> None:
-        # upload the tarball or srpm
-        sourcename = os.path.basename(source)
+    def execute(machine_instance: testvm.Machine, sources: str) -> None:
+        # upload the tarball or srpm and any additional files
+        host_sources = sources.split()
+        machine_instance.upload(host_sources, "/var/tmp", relative_dir=".")
 
-        vm_source = os.path.join("/var/tmp", sourcename)
-        machine_instance.upload([source], vm_source, relative_dir=".")
+        vm_source, *vm_extras = [f"/var/tmp/{os.path.basename(f)}" for f in host_sources]
 
         # this will fail if neither is available -- exception is clear enough, this is a developer tool
         out = machine_instance.execute("(which pbuilder || which mock || which pacman) 2>/dev/null")
         if 'pbuilder' in out:
-            BuildAction.build_deb(machine_instance, vm_source)
+            BuildAction.build_deb(machine_instance, vm_source, vm_extras)
         elif 'mock' in out:
             BuildAction.build_rpm(machine_instance, vm_source)
         elif 'pacman' in out:
-            BuildAction.build_arch(machine_instance, vm_source)
+            BuildAction.build_arch(machine_instance, vm_source, vm_extras)
         else:
             raise NotImplementedError(f"unknown build platform: {out}")
 
     @staticmethod
-    def build_deb(machine: testvm.Machine, vm_source: str) -> None:
+    def build_deb(machine: testvm.Machine, vm_source: str, vm_extras: Sequence[str]) -> None:
         build_opts = 'nocheck' if opt_quick else ''
 
         # build source packge
@@ -161,6 +161,7 @@ class BuildAction(ActionBase):
                 mkdir node
                 tar -C node --strip-components=1 -xf "$node_tar"
             fi
+            {shlex.join(["cp", "-t/var/tmp/build", *vm_extras]) if vm_extras else ""}
 
             dpkg-buildpackage -S -us -uc -nc""")
 
@@ -210,7 +211,7 @@ class BuildAction(ActionBase):
                         f'rpm -U --force --verbose --nosignature {"--nodigest" if opt_quick else ""} $packages')
 
     @staticmethod
-    def build_arch(machine: testvm.Machine, vm_source: str) -> None:
+    def build_arch(machine: testvm.Machine, vm_source: str, vm_extras: Sequence[str]) -> None:
         # unpack source tree's arch packaging directory (PKGBUILD refers to some files)
         # and set PKGBUILD variables
         vm_node_cache = shlex.quote(re.sub(r'-(?=\d[^/]*$)', r'-node-', vm_source, count=1))
@@ -230,7 +231,10 @@ class BuildAction(ActionBase):
             if [ -e {vm_node_cache} ]; then
                 cp {vm_node_cache} /var/tmp/build/
             fi
-            """, perm="755")
+            {shlex.join(["cp", "-t/var/tmp/build", *vm_extras]) if vm_extras else ""}
+            """,
+            perm="755",
+        )
         machine.execute(f"su builder {opt_build_options} /var/tmp/mkbuild.sh")
 
         # build binaries
