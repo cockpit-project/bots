@@ -72,7 +72,7 @@ class ActionBase(argparse.Action):
     """Keep an ordered list of actions"""
 
     @staticmethod
-    def execute(machine_instance: testvm.Machine, argument: str) -> None:
+    def execute(machine_instance: testvm.Machine, argument: str, /) -> None:
         raise NotImplementedError
 
     def __call__(
