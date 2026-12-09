@@ -1,0 +1,7 @@
+    testlib.wait(lambda: "1" in self.machine.execute("virsh domifaddr subVmTest1 | grep 192.168.122.222 | wc -l"),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 delay=3)
+                 ^^^^^^^^
+  File "/work/make-checkout-workdir/test/common/testlib.py", line *, in wait
+    raise Error(msg or "Condition did not become true.")
+testlib.Error: Condition did not become true.
