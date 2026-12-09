@@ -164,8 +164,8 @@ class S3ImageStore(ImageCache):
         if key is None:
             raise KeyError(f'no S3 key available for {url.hostname}')
         self.key = key
-        # A bit magic: we have 2 buckets and 250GB quota.  Try to keep each bucket below ca. 100GB.
-        self.max_bytes = float(os.environ.get("S3_IMAGES_MAX_GB", 100)) * 1000 * 1000 * 1000
+        # We try to keep each mirror under ~250GB of storage (~5€/mo)
+        self.max_bytes = float(os.environ.get("S3_IMAGES_MAX_GB", 250)) * 1000 * 1000 * 1000
         self.sizes: dict[str, str] = {}
 
     def list_files(self) -> Iterator[tuple[float, str]]:
