@@ -324,6 +324,12 @@ class Machine(ssh_connection.SSHConnection):
                 # netavark: failed to delete container veth eth0: Netlink error: No such device
                 # if it didn't actually succeed, it should work the second time
                 self.execute(clean)
+
+            # HACK: Since podman v6 stopping the cockpit-ws container leaves
+            # port 9090 lingering in TIME-WAIT for at least one minute.
+            # https://github.com/podman-container-tools/podman/issues/30545
+            self.execute("while ss -Htan sport = :9090 | grep -q .; do "
+                                 "ss -K -tan sport = :9090 >/dev/null; sleep 0.2; done", timeout=90)
         else:
             self.execute("systemctl stop cockpit.socket cockpit.service")
 
